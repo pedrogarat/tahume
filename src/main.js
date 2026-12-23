@@ -320,7 +320,8 @@ async function init() {
   try {
     const gltf = await loader.loadAsync('./tahume.glb', (xhr) => {
       if (xhr.total > 0) {
-        loadingText.textContent = `Cargando TAHUME (${Math.round((xhr.loaded / xhr.total) * 100)}%)…`;
+        const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+        loadingText.textContent = `Cargando TAHUME (${pct}%)…`;
       }
     });
 
