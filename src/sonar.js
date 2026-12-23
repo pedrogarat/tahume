@@ -70,6 +70,7 @@ export class FishSonarSystem {
     this.hauling = false;
     this.haulProgress = 0;
     this.haulDuration = 3.8;
+    this.drawFrame = 0;
 
     for (let i = 0; i < 9; i++) {
       this.spawnSchool(0, 0, i < 2 ? 75 + i * 45 : 130 + Math.random() * 240);
@@ -315,8 +316,12 @@ export class FishSonarSystem {
       }
     }
 
-    // 4. Render Furuno-Style Heading-Up PPI Sonar Display
-    this.renderSonarCanvas(shipX, shipZ, shipYaw, closest, closestDist);
+    // 4. Render Furuno-Style Heading-Up PPI Sonar Display (throttled to ~20Hz on mobile for max FPS!)
+    this.drawFrame++;
+    const isMob = window.innerWidth <= 768;
+    if (!isMob || this.drawFrame % 3 === 0) {
+      this.renderSonarCanvas(shipX, shipZ, shipYaw, closest, closestDist);
+    }
 
     return {
       closest,

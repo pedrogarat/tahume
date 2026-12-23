@@ -169,7 +169,7 @@ async function init() {
 
   // --- WebGPU Renderer ---
   const renderer = new THREE.WebGPURenderer({ antialias: !isMobile });
-  renderer.setPixelRatio(isMobile ? Math.min(window.devicePixelRatio, 1.0) : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(isMobile ? 0.85 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -247,10 +247,10 @@ async function init() {
   const ocean = createTSLOcean(isMobile);
   scene.add(ocean.mesh);
 
-  const wakeRibbon = new KelvinWakeRibbon();
+  const wakeRibbon = new KelvinWakeRibbon(isMobile);
   scene.add(wakeRibbon.mesh);
 
-  const bowSplash = new BowSplashSystem();
+  const bowSplash = new BowSplashSystem(isMobile);
   scene.add(bowSplash.group);
 
   const coastline = createStormCoastline();
@@ -258,7 +258,7 @@ async function init() {
   scene.add(seaCliffs);
 
   // --- Rain Particle System ---
-  const RAIN_COUNT = isMobile ? 700 : 2600;
+  const RAIN_COUNT = isMobile ? 350 : 2600;
   const rainPositions = new Float32Array(RAIN_COUNT * 6);
   for (let i = 0; i < RAIN_COUNT; i++) {
     const rx = (Math.random() - 0.5) * 145;
@@ -760,17 +760,37 @@ async function init() {
   }
   presetBtns.forEach((btn) => btn.addEventListener('click', () => applyWavePreset(btn.dataset.preset)));
 
-  // --- GTA VI Camera Mouse Look-Around (also works during PAUSE freeze-frame!) ---
-  let gtaYawOffset = -0.35; // Starts with dramatic 3/4 rear angle showing backlit glitter
+  // --- Multi-Camera Zoom & Look-Around (Wheel + Keyboard +/- + Mobile Pinch-to-Zoom!) ---
+  let gtaYawOffset = -0.35;
   let gtaPitchOffset = 0.16;
   let gtaDistance = 33.0;
+  let highRearDistance = 54.0; // Camera 1: Aérea Popa (atrás y arriba)
+  let topDownHeight = 82.0;    // Camera 2: Planta (cenital desde arriba)
+
+  function adjustCameraZoom(delta) {
+    if (camMode === 0) {
+      gtaDistance = Math.max(16, Math.min(95, gtaDistance + delta));
+    } else if (camMode === 1) {
+      highRearDistance = Math.max(22, Math.min(180, highRearDistance + delta * 1.4));
+    } else if (camMode === 2) {
+      topDownHeight = Math.max(28, Math.min(260, topDownHeight + delta * 1.8));
+    } else if (camMode === 3) {
+      // Zoom OrbitControls in Free mode
+      const dir = camera.position.clone().sub(orbitControls.target);
+      const len = Math.max(14, Math.min(240, dir.length() + delta * 1.3));
+      dir.setLength(len);
+      camera.position.copy(orbitControls.target).add(dir);
+    }
+  }
+
   let isDragging = false;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let idleMouseTimer = 0;
+  let pinchDist = 0;
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (camMode === 0) {
+    if (camMode === 0 || camMode === 1) {
       isDragging = true;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
@@ -781,7 +801,7 @@ async function init() {
     isDragging = false;
   });
   window.addEventListener('pointermove', (e) => {
-    if (isDragging && camMode === 0) {
+    if (isDragging && (camMode === 0 || camMode === 1)) {
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
@@ -794,9 +814,45 @@ async function init() {
   renderer.domElement.addEventListener(
     'wheel',
     (e) => {
-      if (camMode === 0) {
-        gtaDistance = Math.max(16, Math.min(82, gtaDistance + e.deltaY * 0.028));
+      if (camMode !== 3) {
+        adjustCameraZoom(e.deltaY * 0.032);
       }
+    },
+    { passive: true }
+  );
+
+  // Mobile 2-finger pinch-to-zoom on canvas
+  renderer.domElement.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 2) {
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    },
+    { passive: true }
+  );
+  renderer.domElement.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const diff = pinchDist - d;
+        pinchDist = d;
+        adjustCameraZoom(diff * 0.18);
+      }
+    },
+    { passive: true }
+  );
+  renderer.domElement.addEventListener(
+    'touchend',
+    (e) => {
+      if (e.touches.length < 2) pinchDist = 0;
     },
     { passive: true }
   );
@@ -848,13 +904,13 @@ async function init() {
   }
 
   function cycleCamera() {
-    camMode = (camMode + 1) % 3;
-    orbitControls.enabled = camMode === 1;
-    if (camMode === 1) {
+    camMode = (camMode + 1) % 5;
+    orbitControls.enabled = camMode === 3;
+    if (camMode === 3) {
       orbitControls.target.set(shipState.x, shipState.heave + 4.0, shipState.z);
     }
-    btnCam.textContent = ['🎥 GTA VI', '🎥 Libre', '🎥 Puente'][camMode];
-    btnCam.classList.toggle('active', camMode === 0);
+    btnCam.textContent = ['🎥 GTA VI', '🎥 Aérea Popa', '🎥 Planta', '🎥 Libre', '🎥 Puente'][camMode];
+    btnCam.classList.toggle('active', camMode <= 2);
   }
 
   function toggleSearchlight() {
@@ -933,6 +989,8 @@ async function init() {
     if (e.code === 'KeyN') toggleSonar();
     if (e.code === 'KeyE') sonar.startHauling();
     if (e.code === 'KeyX') shipState.throttle = 0;
+    if (e.code === 'Equal' || e.code === 'NumpadAdd') adjustCameraZoom(-6);
+    if (e.code === 'Minus' || e.code === 'NumpadSubtract') adjustCameraZoom(6);
     if (e.code === 'KeyM') {
       audio.toggle();
       updateAudioBtn();
@@ -967,6 +1025,12 @@ async function init() {
     el.addEventListener('pointerleave', release);
     el.addEventListener('pointercancel', release);
   }
+
+  // Mobile + / - zoom buttons
+  const btnZoomIn = document.getElementById('mc-zoom-in');
+  const btnZoomOut = document.getElementById('mc-zoom-out');
+  if (btnZoomIn) btnZoomIn.addEventListener('click', () => adjustCameraZoom(-10));
+  if (btnZoomOut) btnZoomOut.addEventListener('click', () => adjustCameraZoom(10));
 
   // --- Ship Physics State ---
   const shipState = {
@@ -1427,8 +1491,47 @@ async function init() {
         camera.updateProjectionMatrix();
       }
     } else if (camMode === 1) {
-      orbitControls.update();
+      // Camera 1: Aérea Popa (elevated ~42 deg behind the stern + zoomable!)
+      if (!isDragging && !isPaused) {
+        idleMouseTimer += realDt;
+        if (idleMouseTimer > 2.2) {
+          gtaYawOffset += (0 - gtaYawOffset) * Math.min(1, realDt * 1.8);
+        }
+      }
+      const camYaw = shipState.yaw + gtaYawOffset - (isPaused ? 0 : shipState.rudder * 0.14);
+      const elev = 0.72; // ~41 deg above horizon
+      const horiz = Math.cos(elev) * highRearDistance;
+      const vert = Math.sin(elev) * highRearDistance + 4.0;
+
+      tmpCamPos.set(
+        shipState.x - Math.sin(camYaw) * horiz + shakeX,
+        shipState.heave + vert + shakeY,
+        shipState.z - Math.cos(camYaw) * horiz
+      );
+      camera.position.lerp(tmpCamPos, Math.min(1, realDt * (isPaused ? 10.0 : 5.5)));
+      tmpLookAt.set(
+        shipState.x + Math.sin(shipState.yaw) * 6.0,
+        shipState.heave + 2.5,
+        shipState.z + Math.cos(shipState.yaw) * 6.0
+      );
+      camera.lookAt(tmpLookAt);
     } else if (camMode === 2) {
+      // Camera 2: Planta (Top-Down tactical overhead view aligned with bow UP + zoomable!)
+      tmpCamPos.set(
+        shipState.x - Math.sin(shipState.yaw) * (topDownHeight * 0.14),
+        Math.max(18, shipState.heave + topDownHeight),
+        shipState.z - Math.cos(shipState.yaw) * (topDownHeight * 0.14)
+      );
+      camera.position.lerp(tmpCamPos, Math.min(1, realDt * 6.5));
+      tmpLookAt.set(
+        shipState.x + Math.sin(shipState.yaw) * 3.0,
+        shipState.heave,
+        shipState.z + Math.cos(shipState.yaw) * 3.0
+      );
+      camera.lookAt(tmpLookAt);
+    } else if (camMode === 3) {
+      orbitControls.update();
+    } else if (camMode === 4) {
       tmpCamPos.set(3.4, 6.2, 1.5).applyMatrix4(shipHullGroup.matrixWorld);
       tmpLookAt.set(0.0, 2.5, 34.0).applyMatrix4(shipHullGroup.matrixWorld);
       camera.position.lerp(tmpCamPos, 0.25);

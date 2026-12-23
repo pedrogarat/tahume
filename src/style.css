@@ -1108,6 +1108,13 @@ kbd {
     border-color: #7dd3fc;
   }
 
+  .mc-zoom {
+    width: 36px;
+    height: 36px;
+    font-size: 1.1rem;
+    color: #7dd3fc;
+  }
+
   .catch-toast {
     top: 66px;
     font-size: 0.72rem;
