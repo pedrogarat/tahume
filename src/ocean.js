@@ -118,10 +118,11 @@ export function createNoise2D(seed) {
   };
 }
 
-// --- 100% Pure Analytical Per-Pixel GPU TSL Ocean ---
-export function createTSLOcean() {
+// --- 100% Pure Analytical Per-Pixel GPU TSL Ocean (auto-tuned for Mobile vs Desktop) ---
+export function createTSLOcean(isMobile = false) {
   const OCEAN_SIZE = 1900;
-  const OCEAN_SEGS = 240;
+  const OCEAN_SEGS = isMobile ? 110 : 240;
+  const noiseOctaves = isMobile ? 2 : 4;
   const geo = new THREE.PlaneGeometry(2, 2, OCEAN_SEGS, OCEAN_SEGS);
   geo.rotateX(-Math.PI / 2);
 
@@ -226,9 +227,9 @@ export function createTSLOcean() {
     windV.mul(0.048).mul(invLen),
     tSpd.mul(0.32)
   );
-  const chopMed = mx_fractal_noise_vec2(pMed, 4, 2.13, 0.54, 1.0);
+  const chopMed = mx_fractal_noise_vec2(pMed, noiseOctaves, 2.13, 0.54, 1.0);
 
-  // Layer 2: Fine cross-wind capillary ripples (4 octaves, rotated 37 deg, fades smoothly with distance)
+  // Layer 2: Fine cross-wind capillary ripples (rotated 37 deg, fades smoothly with distance)
   const fU = windU.mul(0.80).sub(windV.mul(0.60));
   const fV = windU.mul(0.60).add(windV.mul(0.80));
   const pFine = vec3(
@@ -237,7 +238,7 @@ export function createTSLOcean() {
     tSpd.mul(0.62)
   );
   const fineFade = float(1.0).sub(smoothstep(float(45.0), float(290.0), pDist));
-  const chopFine = mx_fractal_noise_vec2(pFine, 4, 2.21, 0.50, 1.0).mul(fineFade);
+  const chopFine = mx_fractal_noise_vec2(pFine, noiseOctaves, 2.21, 0.50, 1.0).mul(fineFade);
 
   // Combine organic 3D Perlin gradient slopes with the 5 macro Gerstner swells
   const chopAmp = float(0.18).add(uAmpScale.min(1.8).mul(0.24)).mul(pFarDamp);
@@ -254,7 +255,7 @@ export function createTSLOcean() {
     windV.mul(0.09),
     tSpd.mul(0.26)
   );
-  const foamNoise = mx_fractal_noise_float(pFoam, 4, 2.15, 0.55, 1.0).mul(0.5).add(0.5);
+  const foamNoise = mx_fractal_noise_float(pFoam, noiseOctaves, 2.15, 0.55, 1.0).mul(0.5).add(0.5);
   const organicNoise = smoothstep(float(0.44), float(0.76), foamNoise);
 
   const crestMask = smoothstep(float(0.65), float(2.15), totalH.div(uAmpScale.max(0.35)));

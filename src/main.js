@@ -162,9 +162,14 @@ function buildLightningBolt(start, end) {
 }
 
 async function init() {
+  // Detect mobile device for agile physics & high-FPS performance tuning (desktop untouched!)
+  const isMobile =
+    window.matchMedia('(max-width: 768px)').matches ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
   // --- WebGPU Renderer ---
-  const renderer = new THREE.WebGPURenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGPURenderer({ antialias: !isMobile });
+  renderer.setPixelRatio(isMobile ? Math.min(window.devicePixelRatio, 1.0) : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -199,17 +204,19 @@ async function init() {
   orbitControls.maxDistance = 180;
   orbitControls.enabled = false;
 
-  // --- WebGPU PostProcessing with Subtle Cinema Bloom (threshold > 1.15 prevents whiteout!) ---
+  // --- WebGPU PostProcessing (Bloom on desktop; direct fast render on mobile for 50-60 FPS!) ---
   let postProcessing = null;
-  try {
-    postProcessing = new THREE.PostProcessing(renderer);
-    const scenePass = pass(scene, camera);
-    const scenePassColor = scenePass.getTextureNode('output');
-    const bloomPass = bloom(scenePassColor, 0.16, 0.35, 1.18);
-    postProcessing.outputNode = scenePassColor.add(bloomPass);
-  } catch (e) {
-    console.warn('PostProcessing fallback:', e);
-    postProcessing = null;
+  if (!isMobile) {
+    try {
+      postProcessing = new THREE.PostProcessing(renderer);
+      const scenePass = pass(scene, camera);
+      const scenePassColor = scenePass.getTextureNode('output');
+      const bloomPass = bloom(scenePassColor, 0.16, 0.35, 1.18);
+      postProcessing.outputNode = scenePassColor.add(bloomPass);
+    } catch (e) {
+      console.warn('PostProcessing fallback:', e);
+      postProcessing = null;
+    }
   }
 
   // --- Lighting ---
@@ -237,7 +244,7 @@ async function init() {
   scene.add(lightningBolt);
 
   // --- 100% GPU TSL Ocean + Wake + Splash/Mist + Sea Cliffs ---
-  const ocean = createTSLOcean();
+  const ocean = createTSLOcean(isMobile);
   scene.add(ocean.mesh);
 
   const wakeRibbon = new KelvinWakeRibbon();
@@ -251,7 +258,7 @@ async function init() {
   scene.add(seaCliffs);
 
   // --- Rain Particle System ---
-  const RAIN_COUNT = 2600;
+  const RAIN_COUNT = isMobile ? 700 : 2600;
   const rainPositions = new Float32Array(RAIN_COUNT * 6);
   for (let i = 0; i < RAIN_COUNT; i++) {
     const rx = (Math.random() - 0.5) * 145;
@@ -935,6 +942,32 @@ async function init() {
     keys[e.code] = false;
   });
 
+  // Bind Mobile Touch Controls (virtual helm & throttle D-pad)
+  const touchBindings = [
+    ['mc-up', 'KeyW'],
+    ['mc-down', 'KeyS'],
+    ['mc-left', 'KeyA'],
+    ['mc-right', 'KeyD'],
+  ];
+  for (const [btnId, code] of touchBindings) {
+    const el = document.getElementById(btnId);
+    if (!el) continue;
+    const press = (e) => {
+      e.preventDefault();
+      tryAutoAudio();
+      keys[code] = true;
+      el.classList.add('pressed');
+    };
+    const release = () => {
+      keys[code] = false;
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointerleave', release);
+    el.addEventListener('pointercancel', release);
+  }
+
   // --- Ship Physics State ---
   const shipState = {
     x: 0,
@@ -1016,26 +1049,31 @@ async function init() {
     renderer.toneMappingExposure = 0.98 + weatherMix * 0.18;
 
     if (!isPaused) {
-      // 1. Input (disabled once ship is sinking!)
+      // 1. Input (disabled once ship is sinking; snappier response on mobile!)
+      const throttleRate = isMobile ? 0.95 : 0.55;
+      const rudderRate = isMobile ? 7.5 : 4.5;
       if (!isSinking) {
-        if (keys['KeyW'] || keys['ArrowUp']) shipState.throttle = Math.min(1.0, shipState.throttle + dt * 0.55);
-        if (keys['KeyS'] || keys['ArrowDown']) shipState.throttle = Math.max(-0.5, shipState.throttle - dt * 0.55);
+        if (keys['KeyW'] || keys['ArrowUp']) shipState.throttle = Math.min(1.0, shipState.throttle + dt * throttleRate);
+        if (keys['KeyS'] || keys['ArrowDown']) shipState.throttle = Math.max(-0.5, shipState.throttle - dt * throttleRate);
 
         let steerInput = 0;
         if (keys['KeyA'] || keys['ArrowLeft']) steerInput += 1;
         if (keys['KeyD'] || keys['ArrowRight']) steerInput -= 1;
-        shipState.rudder += (steerInput - shipState.rudder) * Math.min(1, dt * 4.5);
+        shipState.rudder += (steerInput - shipState.rudder) * Math.min(1, dt * rudderRate);
       } else {
         shipState.throttle = 0;
         shipState.rudder *= 0.92;
       }
 
-      // 2. Hydrodynamics (damaged hull reduces max speed; sinking stops propulsion!)
+      // 2. Hydrodynamics (agile speed & turn boost ONLY on mobile!)
       const integrityFrac = getHullIntegrity() / 100;
       const speedCap = isSinking ? 0.0 : 0.25 + 0.75 * integrityFrac;
-      const targetSpeed = shipState.throttle * 7.6 * speedCap;
-      shipState.speed += (targetSpeed - shipState.speed) * Math.min(1, dt * 1.1);
-      const turnAuthority = 0.24 + Math.min(1, Math.abs(shipState.speed) / 4.0) * 0.40;
+      const baseMaxSpeed = isMobile ? 9.8 : 7.6;
+      const accelResp = isMobile ? 2.1 : 1.1;
+      const targetSpeed = shipState.throttle * baseMaxSpeed * speedCap;
+      shipState.speed += (targetSpeed - shipState.speed) * Math.min(1, dt * accelResp);
+      const turnMult = isMobile ? 1.50 : 1.0;
+      const turnAuthority = (0.24 + Math.min(1, Math.abs(shipState.speed) / 4.0) * 0.40) * turnMult;
       shipState.yaw += shipState.rudder * turnAuthority * (shipState.speed >= -0.1 ? 1 : -1) * dt;
 
       shipState.x += Math.sin(shipState.yaw) * shipState.speed * dt;

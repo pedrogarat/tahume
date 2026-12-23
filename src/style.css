@@ -918,3 +918,201 @@ kbd {
   padding: 9px 14px;
   cursor: pointer;
 }
+
+/* Mobile Touch Controls (hidden on desktop) */
+.mobile-controls {
+  display: none;
+}
+
+/* ============================================================================
+   RESPONSIVE MOBILE LAYOUT (<= 768px): Zero Overlap, Mini Sonar & Touch Helm
+   ============================================================================ */
+@media (max-width: 768px) {
+  #hud {
+    padding: 10px 10px 8px;
+  }
+
+  .eyebrow,
+  .tech-pill,
+  #btn-slowmo,
+  .hud-gauges {
+    display: none !important;
+  }
+
+  .title-block h1 {
+    font-size: 1.15rem;
+  }
+
+  .tech-row {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+    max-width: 38vw;
+  }
+
+  .fps-box {
+    font-size: 0.66rem;
+  }
+
+  .mini-pill,
+  .cargo-pill {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+
+  /* Compact top-center chronometer */
+  .timer-center-pill {
+    top: 8px;
+    padding: 3px 12px 4px;
+    border-radius: 10px;
+  }
+
+  .timer-center-pill .timer-label {
+    font-size: 0.48rem;
+  }
+
+  .timer-center-pill strong {
+    font-size: 1.05rem;
+  }
+
+  /* Compact top-right Tahume Side Profile (fits inside screen cleanly!) */
+  .hull-status-box {
+    width: 112px;
+    padding: 5px 6px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+
+  .hull-status-head {
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+  }
+
+  .hull-status-head strong {
+    font-size: 0.72rem;
+  }
+
+  .hull-svg {
+    height: 36px;
+  }
+
+  .hull-status-note {
+    font-size: 0.52rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Mini Furuno Sonar tucked neatly in bottom-right corner */
+  .sonar-box {
+    right: 10px;
+    bottom: 54px;
+    width: 126px;
+    padding: 6px 6px;
+    border-radius: 12px;
+    gap: 3px;
+  }
+
+  .sonar-head {
+    font-size: 0.50rem;
+    letter-spacing: 0.04em;
+  }
+
+  .sonar-head span:first-child {
+    display: none;
+  }
+
+  #sonar-canvas {
+    width: 106px;
+    height: 106px;
+  }
+
+  .sonar-species {
+    font-size: 0.62rem;
+  }
+
+  .sonar-depth {
+    font-size: 0.54rem;
+  }
+
+  .fish-btn {
+    font-size: 0.62rem;
+    padding: 5px 6px;
+  }
+
+  /* Single-row horizontally scrollable bottom studio dock */
+  .studio-dock {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    max-width: calc(100vw - 20px);
+    padding: 4px 6px;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+
+  .studio-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.66rem;
+    padding: 5px 9px;
+  }
+
+  /* Wave studio panel fits neatly on mobile */
+  .wave-panel {
+    top: 96px;
+    right: 10px;
+    width: 224px;
+    padding: 10px 11px;
+  }
+
+  /* Touch Helm & Throttle D-Pad (bottom-left) */
+  .mobile-controls {
+    position: fixed;
+    left: 10px;
+    bottom: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+    z-index: 16;
+  }
+
+  .mc-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mc-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(8, 16, 26, 0.72);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e6f2fa;
+    font-size: 1.05rem;
+    font-weight: 700;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .mc-btn:active,
+  .mc-btn.pressed {
+    background: rgba(56, 189, 248, 0.42);
+    border-color: #7dd3fc;
+  }
+
+  .catch-toast {
+    top: 66px;
+    font-size: 0.72rem;
+    padding: 7px 12px;
+    max-width: 90vw;
+    text-align: center;
+  }
+}
