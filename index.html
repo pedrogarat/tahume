@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TAHUME UL-666 — Thunder Passage WebGPU</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="hud">
+      <!-- Top-Center 3-Minute Marea Chronometer -->
+      <div id="timer-pill" class="timer-center-pill">
+        <span class="timer-label">MAREA</span>
+        <strong id="val-timer">03:00</strong>
+      </div>
+
+      <!-- Top Bar -->
+      <div class="hud-header">
+        <div class="title-block">
+          <span class="eyebrow">GRAN SOL · ULLAPOOL · UL-666</span>
+          <h1>Tahume</h1>
+          <div class="tech-row">
+            <span id="backend-badge" class="tech-pill">THREE.JS · WEBGPU</span>
+            <span class="fps-box"><strong id="val-fps">60</strong> <small>FPS</small></span>
+            <button id="btn-slowmo" class="mini-pill" title="Cámara lenta">1×</button>
+            <button id="btn-pause" class="mini-pill" title="Pausar y orbitar (Espacio)">⏸ Pausa</button>
+            <span class="cargo-pill">🐟 <strong id="val-kg">0</strong> kg · <strong id="val-euros">0 €</strong></span>
+            <button id="btn-records" class="mini-pill" title="Ver tabla de récords">🏆 <span id="val-best">0 €</span></button>
+          </div>
+        </div>
+
+        <!-- Top-Right Tahume Side-Profile (Alzado Lateral) Hull Status Widget -->
+        <div id="hull-status-box" class="hull-status-box">
+          <div class="hull-status-head">
+            <span>ESTADO TAHUME</span>
+            <strong id="val-integrity">100%</strong>
+          </div>
+          <svg class="hull-svg" viewBox="0 0 210 78" xmlns="http://www.w3.org/2000/svg">
+            <!-- Waterline reference -->
+            <line x1="6" y1="64" x2="204" y2="64" stroke="rgba(125,211,252,0.35)" stroke-width="1" stroke-dasharray="3,3" />
+            <!-- POPA (Stern + Aft Deckhouse + Funnel + Radome + Derrick) -->
+            <path id="dmg-stern" class="dmg-zone ok"
+              d="M 14 48 L 28 48 L 28 36 L 44 36 L 44 27 L 54 27 L 54 36 L 74 36 L 74 66 L 18 66 Q 10 58 14 48 Z" />
+            <!-- CENTRO / PUENTE (Wheelhouse + Mast + Midships Hull) -->
+            <path id="dmg-mid" class="dmg-zone ok"
+              d="M 76 36 L 84 36 L 84 22 L 92 22 L 92 6 L 96 6 L 96 22 L 116 22 L 122 36 L 136 46 L 136 66 L 76 66 Z" />
+            <!-- PROA (Flared Bow + Foredeck + Green Crane) -->
+            <path id="dmg-bow" class="dmg-zone ok"
+              d="M 138 46 L 154 45 L 154 36 L 172 39 L 172 43 L 198 37 L 188 66 L 138 66 Z" />
+            <text x="44" y="59" class="svg-lbl">POPA</text>
+            <text x="106" y="59" class="svg-lbl">PUENTE</text>
+            <text x="166" y="59" class="svg-lbl">PROA</text>
+          </svg>
+          <div id="hull-status-note" class="hull-status-note">Casco intacto · 100% potencia</div>
+        </div>
+      </div>
+
+      <!-- Compact Gauges (Bottom Left) -->
+      <div class="hud-gauges">
+        <div class="gauge">
+          <span class="label">VELOCIDAD</span>
+          <span class="value"><span id="val-knots">0.0</span> <small>kn</small></span>
+        </div>
+        <div class="gauge">
+          <span class="label">RUMBO</span>
+          <span class="value"><span id="val-heading">000</span><small>°</small></span>
+        </div>
+        <div class="gauge">
+          <span class="label">MÁQUINA</span>
+          <span class="value"><span id="val-throttle">AV 55%</span></span>
+        </div>
+        <div class="gauge">
+          <span class="label">ESCORA</span>
+          <span class="value"><span id="val-roll">0.0</span><small>°</small></span>
+        </div>
+      </div>
+
+      <!-- Live Numeric Ocean Studio Panel -->
+      <aside id="wave-panel" class="wave-panel hidden">
+        <div class="wave-panel-head">
+          <span>PARÁMETROS DE OLEAJE</span>
+          <button id="btn-wave-close" title="Ocultar (O)">✕</button>
+        </div>
+
+        <div class="wave-presets">
+          <button class="preset-btn" data-preset="calm">Calma</button>
+          <button class="preset-btn" data-preset="moderate">Marejada</button>
+          <button class="preset-btn active" data-preset="storm">Gran Sol</button>
+          <button class="preset-btn" data-preset="extreme">Extremo</button>
+        </div>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Altura / Amplitud</span><input id="num-amp" type="number" step="0.05" min="0" max="2.5" value="1.00" /></div>
+          <input id="rng-amp" type="range" step="0.02" min="0" max="2.5" value="1.00" />
+        </label>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Longitud de Onda</span><input id="num-len" type="number" step="0.05" min="0.4" max="2.2" value="1.00" /></div>
+          <input id="rng-len" type="range" step="0.02" min="0.4" max="2.2" value="1.00" />
+        </label>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Velocidad / Período</span><input id="num-spd" type="number" step="0.05" min="0.2" max="2.2" value="1.00" /></div>
+          <input id="rng-spd" type="range" step="0.02" min="0.2" max="2.2" value="1.00" />
+        </label>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Escarpado (Picos)</span><input id="num-steep" type="number" step="0.05" min="0" max="1.0" value="0.68" /></div>
+          <input id="rng-steep" type="range" step="0.02" min="0" max="1.0" value="0.68" />
+        </label>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Espuma / Rompiente</span><input id="num-foam" type="number" step="0.05" min="0" max="2.0" value="1.00" /></div>
+          <input id="rng-foam" type="range" step="0.02" min="0" max="2.0" value="1.00" />
+        </label>
+
+        <label class="param-row">
+          <div class="param-meta"><span>Dirección Viento (°)</span><input id="num-wind" type="number" step="5" min="0" max="360" value="28" /></div>
+          <input id="rng-wind" type="range" step="1" min="0" max="360" value="28" />
+        </label>
+      </aside>
+
+      <!-- Marine Sonar PPI Widget (Bottom Right) -->
+      <aside id="sonar-box" class="sonar-box">
+        <div class="sonar-head">
+          <span>SONAR FURUNO · PROA ARRIBA</span>
+          <span id="sonar-dist">-- m</span>
+        </div>
+        <canvas id="sonar-canvas" width="210" height="210"></canvas>
+        <div class="sonar-readout">
+          <div id="sonar-species" class="sonar-species">Buscando cardumen…</div>
+          <div id="sonar-depth" class="sonar-depth">Profundidad: -- m</div>
+        </div>
+        <button id="btn-fish" class="fish-btn hidden">🎣 LARGAR APAREJO [E]</button>
+        <div id="haul-bar-wrap" class="haul-bar-wrap hidden">
+          <div class="haul-label">VIRANDO CAPTURA…</div>
+          <div class="haul-track"><div id="haul-bar-fill" class="haul-fill"></div></div>
+        </div>
+      </aside>
+
+      <!-- Catch Notification Toast -->
+      <div id="catch-toast" class="catch-toast hidden"></div>
+
+      <!-- Bottom Floating Glass Studio Pill Bar (Thunder Passage Style) -->
+      <div class="studio-dock">
+        <button id="btn-cam" class="dock-btn active">🎥 GTA VI</button>
+        <button id="btn-storm" class="dock-btn active">⛈ Tormenta</button>
+        <button id="btn-cliffs" class="dock-btn active">⛰ Acantilados</button>
+        <button id="btn-lightning" class="dock-btn">⚡ Rayo</button>
+        <button id="btn-light" class="dock-btn active">🔦 Foco</button>
+        <button id="btn-audio" class="dock-btn">🔇 Sonido</button>
+        <button id="btn-sonar-toggle" class="dock-btn active">📡 Sonar</button>
+        <button id="btn-wave-panel" class="dock-btn">🌊 Olas</button>
+        <button id="btn-hide-hud" class="dock-btn" title="Ocultar interfaz (H)">👁 HUD</button>
+      </div>
+    </div>
+
+    <div id="paused-banner" class="paused-banner hidden">PAUSED · ARRASTRA PARA ORBITAR (ESPACIO PARA REANUDAR)</div>
+
+    <!-- End of 3-Minute Fishing Session & Records Leaderboard Modal -->
+    <div id="records-modal" class="records-modal hidden">
+      <div class="records-card">
+        <div class="records-head">
+          <span id="records-subtitle" class="records-eyebrow">GRAN SOL · LONJA DE ULLAPOOL</span>
+          <h2 id="records-title">Fin de Marea</h2>
+        </div>
+
+        <div id="session-summary" class="session-summary">
+          <div id="new-record-badge" class="new-record-badge hidden">🏆 ¡NUEVO RÉCORD HISTÓRICO!</div>
+          <div class="summary-grid">
+            <div class="sum-item"><span>LONJA</span><strong id="sum-euros">0 €</strong></div>
+            <div class="sum-item"><span>BODEGA</span><strong id="sum-kg">0 kg</strong></div>
+            <div class="sum-item"><span>LANCES</span><strong id="sum-catches">0</strong></div>
+          </div>
+          <div class="save-score-row" id="save-score-row">
+            <input id="input-captain" type="text" maxlength="18" placeholder="Nombre del patrón…" value="Patrón Tahume" />
+            <button id="btn-save-record" class="btn-primary">Guardar Récord</button>
+          </div>
+        </div>
+
+        <div class="leaderboard-wrap">
+          <div class="lb-title">TOP 5 RÉCORDS (MAREA 3 MIN)</div>
+          <div id="leaderboard-list" class="lb-list"></div>
+        </div>
+
+        <div class="records-actions">
+          <button id="btn-new-marea" class="btn-primary">🔄 Nueva Marea (03:00)</button>
+          <button id="btn-close-records" class="btn-secondary">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="loader-box">
+        <div class="spinner"></div>
+        <p id="loading-text">Cargando TAHUME (tahume.glb)…</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
